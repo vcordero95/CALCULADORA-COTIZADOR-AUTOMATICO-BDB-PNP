@@ -368,7 +368,10 @@ function obtenerMargenesPolitica_() {
  * El Costo de Casetas depende de la Modalidad (ver resolverCostoCasetas_):
  * solo Line Haul y Media Milla llevan, resuelto con Punto A + Punto B en
  * la hoja Casetas o, si esa ruta especifica todavia no esta capturada,
- * con un estimado por km.
+ * con un estimado por km. Esas mismas 2 Modalidades son viaje exclusivo
+ * Punto A -> Punto B (la unidad regresa vacia), asi que el combustible
+ * se calcula con el doble del km de la ruta (ida y vuelta) — las
+ * casetas NO se duplican, siguen siendo de un solo sentido.
  *
  * El margen NO lo captura Comercial: se usa la politica fija de la
  * empresa (Margen Piso / Margen Objetivo en Config), y se regresan ambas
@@ -465,7 +468,14 @@ function SOLICITAR_TARIFA(alcance, modalidad, puntoA, puntoB, tipoUnidad, frecue
     );
   }
 
-  var r = calcularCostoRuta_(rentaMensual, mantenimientoMensual, gasolinaKm, sueldoMensual, kmUsado, viajesMes, costoCasetas);
+  // Line Haul y Media Milla son viaje exclusivo Punto A -> Punto B: la
+  // unidad siempre regresa vacia, asi que el combustible se calcula de
+  // ida Y vuelta (doble del km de la ruta). Las casetas NO se duplican:
+  // kmUsado (y el costo de caseta ya resuelto arriba) siguen siendo de
+  // un solo sentido, tal como lo regresa la API de Ruteo de INEGI.
+  var kmParaCombustible = MODALIDADES_CON_CASETA.indexOf(modalidad) !== -1 ? kmUsado * 2 : kmUsado;
+
+  var r = calcularCostoRuta_(rentaMensual, mantenimientoMensual, gasolinaKm, sueldoMensual, kmParaCombustible, viajesMes, costoCasetas);
 
   var margenes = obtenerMargenesPolitica_();
   var tarifaPiso = aplicarMargen_(r.costoTotal, margenes.piso);

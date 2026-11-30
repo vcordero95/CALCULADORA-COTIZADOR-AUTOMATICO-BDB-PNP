@@ -63,8 +63,19 @@ var PERIODOS_CANTIDAD = ['Por Día', 'Por Semana'];
  * porque para el negocio son ofertas distintas; el resto filtra las
  * filas reales de Tarifas Vigentes por esa modalidad/tipo de servicio y
  * la Estacion/Ruta capturada, para no mostrar toda la lista del cliente.
+ * "First Mile" (solo Mercado Libre) es su propio rate card por Circuito
+ * + Tipo de Vehiculo (hoja "MELI First Mile"), ver buscarTarifaMeliFirstMile_
+ * en TarifasVigentes.gs. "Spot" (tambien solo Mercado Libre) es su propio
+ * rate card por Estacion + Tipo de Vehiculo + Km (Acuerdo 4704, "LM
+ * Spot"; hojas "MELI Spot Estaciones"/"MELI Spot Tarifas"/"MELI Spot
+ * Helper"), ver buscarTarifaMeliSpot_ en TarifasVigentes.gs. "Meganodos"
+ * (tambien solo Mercado Libre, operacion aparte de todas las demas) es
+ * un esquema de pago por paquete entregado (no por Estacion/Ruta/Km):
+ * solo muestra el desglose fijo del tarifario (pago base + bonos), sin
+ * pedir ningun dato adicional — ver obtenerTarifaMeliMeganodos_ en
+ * TarifasVigentes.gs.
  */
-var TIPOS_SERVICIO_EXISTENTE = ['XPT', 'Dedicada', 'Spot', 'Service Partner', 'Line Haul', 'Helper'];
+var TIPOS_SERVICIO_EXISTENTE = ['XPT', 'Dedicada', 'Spot', 'Service Partner', 'Line Haul', 'Helper', 'First Mile', 'Meganodos'];
 var TIPOS_SERVICIO_GRID_NIVEL = ['XPT'];
 
 /**

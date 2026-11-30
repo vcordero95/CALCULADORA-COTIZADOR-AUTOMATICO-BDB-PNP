@@ -122,7 +122,7 @@
       font-size: 12px;
     }
     #seccion-modo-existente, #seccion-modo-historial, #seccion-resultado, #seccion-vigentes, #seccion-error,
-    #campo-nuevo-cliente, #campo-estacion-meli, #fila-tarifas-unidad, #campo-meli-existente, #campo-punto-a-b, #campo-cantidad, #campo-estacion-ruta-existente, #campo-tipo-servicio-existente, #campo-amazon-existente, #bloque-tarifa-amazon { display: none; }
+    #campo-nuevo-cliente, #campo-estacion-meli, #fila-tarifas-unidad, #campo-tipo-tarifa-meli, #campo-meli-existente, #campo-punto-a-b, #campo-cantidad, #campo-estacion-ruta-existente, #campo-tipo-servicio-existente, #campo-amazon-existente, #bloque-tarifa-amazon, #campo-first-mile-existente, #bloque-tarifa-first-mile, #campo-spot-existente, #bloque-tarifa-spot, #campo-walmart-existente, #bloque-tarifa-walmart, #campo-meganodos-existente, #bloque-tarifa-meganodos { display: none; }
   </style>
 </head>
 <body>
@@ -130,13 +130,34 @@
     <h1>Cotizador BDB</h1>
     <p class="subtitulo">Solicitud / revisión de tarifa de cliente</p>
 
-    <div class="card">
+    <div class="card" id="card-que-necesitas">
       <label for="modo">¿Qué necesitas?</label>
       <select id="modo">
         <option value="nueva">Tarifa nueva (calcular desde cero)</option>
         <option value="existente">Tarifa existente (buscar en el tarifario)</option>
         <option value="historial">Mi historial de solicitudes</option>
       </select>
+    </div>
+
+    <div class="card" id="seccion-tarifa-red-pendiente" style="display:none;">
+      <p class="ayuda">Tarifa Red todavía está en desarrollo. Pronto vas a tener acceso a esta sección.</p>
+    </div>
+
+    <div class="card" id="seccion-sin-acceso" style="display:none;">
+      <p class="ayuda">No tienes permiso para usar el Cotizador. Solicita acceso y se le avisa a quien lo administra.</p>
+      <form id="form-solicitar-acceso">
+        <label for="correoSolicitarAcceso">Tu correo</label>
+        <input type="email" id="correoSolicitarAcceso" required placeholder="tu.nombre@bdbcompany.com">
+        <label for="notaSolicitarAcceso">Nota (opcional)</label>
+        <input type="text" id="notaSolicitarAcceso" placeholder="Para qué necesitas el acceso">
+        <button type="submit" id="btn-solicitar-acceso">Solicitar acceso</button>
+      </form>
+      <div class="mensaje-ok" id="mensaje-acceso-solicitado" style="display:none;">
+        Listo, se le avisó por correo a quien administra el Cotizador. Te van a contactar cuando tengas acceso.
+      </div>
+      <div class="mensaje-pendiente" id="mensaje-acceso-pendiente" style="display:none;">
+        Ya solicitaste acceso y está pendiente de aprobación. Te van a contactar cuando te lo asignen.
+      </div>
     </div>
 
     <div class="card" id="seccion-modo-nueva">
@@ -247,6 +268,16 @@
         <label for="clienteExistente">Cliente</label>
         <select id="clienteExistente" required></select>
 
+        <div id="campo-tipo-tarifa-meli">
+          <label for="tipoTarifaMeli">Tipo de Tarifa</label>
+          <select id="tipoTarifaMeli">
+            <option value="">Selecciona...</option>
+            <option value="Regular">Regular</option>
+            <option value="Peak">Peak</option>
+          </select>
+          <p class="ayuda">Peak solo aplica para Spot y Dedicada/XPT. XPT solo existe en 2 Estaciones (EQR2 y EZL1), tanto en Regular como en Peak; Dedicada y Spot siempre muestran la lista completa de Estaciones.</p>
+        </div>
+
         <div id="campo-tipo-servicio-existente">
           <label for="tipoServicioExistente">Tipo de Servicio</label>
           <select id="tipoServicioExistente"></select>
@@ -264,8 +295,14 @@
               <select id="tipoUnidadExistente"></select>
             </div>
           </div>
-          <label for="kmExistente">Kilómetros</label>
-          <input type="number" id="kmExistente" min="0" step="0.1">
+          <label for="rangoKmExistente">Rango de Km</label>
+          <select id="rangoKmExistente">
+            <option value="0-100">0 - 100 km</option>
+            <option value="101-150">101 - 150 km</option>
+            <option value="151-200">151 - 200 km</option>
+            <option value="201-250">201 - 250 km</option>
+            <option value="251 o mas">251 km o más</option>
+          </select>
         </div>
 
         <div id="campo-estacion-ruta-existente">
@@ -287,6 +324,73 @@
           </div>
           <label for="tipoVehiculoAmazonExistente">Tipo de Vehículo</label>
           <select id="tipoVehiculoAmazonExistente"></select>
+        </div>
+
+        <div id="campo-first-mile-existente">
+          <p class="ayuda">Tarifario First Mile (MeLi) por Circuito + Tipo de Unidad. Elige "Local (tarifa base nacional)" si la ruta no tiene un circuito foráneo asignado.</p>
+          <div class="fila-doble">
+            <div>
+              <label for="circuitoFirstMile">Circuito</label>
+              <select id="circuitoFirstMile"></select>
+            </div>
+            <div>
+              <label for="tipoVehiculoFirstMile">Tipo de Unidad (MeLi)</label>
+              <select id="tipoVehiculoFirstMile"></select>
+            </div>
+          </div>
+        </div>
+
+        <div id="campo-spot-existente">
+          <p class="ayuda">Tarifario Spot (MeLi) por Estación + Tipo de Vehículo + Km. "Peak" usa el rate card propio de Spot (Acuerdo 4704, "LM Spot"); "Regular" cobra lo mismo que Dedicada (mismo grid de Nivel).</p>
+          <div class="fila-doble">
+            <div>
+              <label for="estacionMeliSpot">Estación</label>
+              <select id="estacionMeliSpot"></select>
+            </div>
+            <div>
+              <label for="tipoVehiculoSpot">Tipo de Vehículo (MeLi)</label>
+              <select id="tipoVehiculoSpot"></select>
+            </div>
+          </div>
+          <label for="rangoKmSpot">Rango de Km</label>
+          <select id="rangoKmSpot">
+            <option value="0-100">0 - 100 km</option>
+            <option value="101-150">101 - 150 km</option>
+            <option value="151-200">151 - 200 km</option>
+            <option value="201-250">201 - 250 km</option>
+            <option value="251 o mas">251 km o más</option>
+          </select>
+        </div>
+
+        <div id="campo-meganodos-existente">
+          <p class="ayuda">Operación Meganodos (MeLi): pago por paquete entregado, aparte de cualquier otra operación. Solo muestra el desglose del tarifario — no pide ningún dato.</p>
+        </div>
+
+        <div id="campo-walmart-existente">
+          <p class="ayuda">Tarifa Dedicada de Walmart. Elige primero el Tipo de Tarifa: "Peak" es el convenio de temporada alta (Buen Fin, nov 2026) con sus cargos extra; "Regular" es la tarifa ya registrada el resto del año.</p>
+          <label for="tipoTarifaWalmart">Tipo de Tarifa</label>
+          <select id="tipoTarifaWalmart">
+            <option value="">Selecciona...</option>
+            <option value="Regular">Regular</option>
+            <option value="Peak">Peak</option>
+          </select>
+          <div id="campo-walmart-destino-vehiculo" style="display:none;">
+            <div class="fila-doble">
+              <div>
+                <label for="destinoWalmart">Destino</label>
+                <select id="destinoWalmart"></select>
+              </div>
+              <div>
+                <label for="rutaWalmart">Ruta</label>
+                <select id="rutaWalmart">
+                  <option value="Local">Local</option>
+                  <option value="Foráneo">Foráneo</option>
+                </select>
+              </div>
+            </div>
+            <label for="tipoVehiculoWalmart">Tipo de Vehículo</label>
+            <select id="tipoVehiculoWalmart"></select>
+          </div>
         </div>
 
         <button type="submit" id="btn-buscar">Buscar tarifa</button>
@@ -348,9 +452,19 @@
     </div>
 
     <div class="card" id="seccion-vigentes">
-      <div id="bloque-tarifa-meli" style="display:none;" class="comparacion">
-        <span>Tarifa vigente MELI (<span id="meli-nivel"></span>)</span>
-        <span class="valor" id="meli-tarifa"></span>
+      <div id="bloque-tarifa-meli" class="comparacion" style="display:none; flex-direction: column; align-items: stretch; gap: 6px;">
+        <div style="display:flex; justify-content:space-between;">
+          <span>Tarifa vigente MELI (<span id="meli-nivel"></span>)<span id="meli-temporada" class="ayuda"></span></span>
+          <span class="valor" id="meli-tarifa"></span>
+        </div>
+        <div id="fila-meli-adicional" style="display:none; justify-content:space-between;">
+          <span>Tarifa con Adicional</span>
+          <span class="valor" id="meli-tarifa-adicional"></span>
+        </div>
+        <div id="fila-meli-helper" style="display:none; justify-content:space-between;">
+          <span>Tarifa con Helper</span>
+          <span class="valor" id="meli-tarifa-helper"></span>
+        </div>
       </div>
 
       <div id="bloque-tarifa-amazon" class="comparacion" style="display:none; flex-direction: column; align-items: stretch; gap: 6px;">
@@ -361,6 +475,68 @@
         <div id="fila-amazon-helper" style="display:none; justify-content:space-between;">
           <span>Tarifa Final con Helper</span>
           <span class="valor" id="amazon-tarifa-helper"></span>
+        </div>
+      </div>
+
+      <div id="bloque-tarifa-first-mile" class="comparacion" style="display:none;">
+        <span>Tarifa First Mile <span id="first-mile-detalle" class="ayuda"></span></span>
+        <span class="valor" id="first-mile-tarifa"></span>
+      </div>
+
+      <div id="bloque-tarifa-spot" class="comparacion" style="display:none; flex-direction: column; align-items: stretch; gap: 6px;">
+        <div style="display:flex; justify-content:space-between;">
+          <span>Tarifa Spot <span id="spot-detalle" class="ayuda"></span></span>
+          <span class="valor" id="spot-tarifa"></span>
+        </div>
+        <div id="fila-spot-helper" style="display:none; justify-content:space-between;">
+          <span>Tarifa con Helper</span>
+          <span class="valor" id="spot-tarifa-helper"></span>
+        </div>
+      </div>
+
+      <div id="bloque-tarifa-meganodos" class="comparacion" style="display:none; flex-direction: column; align-items: stretch; gap: 6px;">
+        <div style="display:flex; justify-content:space-between;">
+          <span>Pago base (Meganodos)</span>
+          <span class="valor" id="meganodos-pago-base"></span>
+        </div>
+        <div style="display:flex; justify-content:space-between;">
+          <span>+ Media Milla (si surtimos del SVC con unidad propia)</span>
+          <span class="valor" id="meganodos-media-milla"></span>
+        </div>
+        <div style="display:flex; justify-content:space-between;">
+          <span>+ Bono DS (si se mantiene 99%+ de lunes a domingo)</span>
+          <span class="valor" id="meganodos-bono-ds"></span>
+        </div>
+        <div style="display:flex; justify-content:space-between;">
+          <span>Máximo por paquete (con todos los adicionales)</span>
+          <span class="valor" id="meganodos-maximo"></span>
+        </div>
+        <div style="margin-top: 4px;">
+          <span class="ayuda">Bono fijo mensual (fin de semana), según volumen del mes:</span>
+          <table style="width:100%; margin-top: 4px;">
+            <tbody id="meganodos-bonos-mensuales-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="bloque-tarifa-walmart" class="comparacion" style="display:none; flex-direction: column; align-items: stretch; gap: 6px;">
+        <div style="display:flex; justify-content:space-between;">
+          <span>Tarifa Dedicada Walmart <span id="walmart-detalle" class="ayuda"></span></span>
+          <span class="valor" id="walmart-tarifa"></span>
+        </div>
+        <div id="walmart-extras" style="display:none; flex-direction: column; gap: 4px;">
+          <div id="fila-walmart-carga-nocturna" style="display:none; justify-content:space-between;">
+            <span>Carga Nocturna</span>
+            <span class="valor" id="walmart-carga-nocturna"></span>
+          </div>
+          <div id="fila-walmart-guante-blanco" style="display:none; justify-content:space-between;">
+            <span>Guante Blanco</span>
+            <span class="valor" id="walmart-guante-blanco"></span>
+          </div>
+          <div id="fila-walmart-salida-anticipada" style="display:none; justify-content:space-between;">
+            <span>Costo de salida anticipada</span>
+            <span class="valor" id="walmart-salida-anticipada"></span>
+          </div>
         </div>
       </div>
 
@@ -393,6 +569,10 @@
     var modalidadesConCasetaINEGI = ['Line Haul', 'Media Milla'];
     var tokenInegi = '';
     var codigoVehiculoPorUnidad = {};
+    var destinosWalmartRegular = [];
+    var destinosWalmartPeak = [];
+    var vehiculosWalmartRegular = [];
+    var vehiculosWalmartPeak = [];
 
     function money(n) {
       return '$' + Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -484,11 +664,24 @@
 
     var todosTiposServicioExistente = [];
     var tiposServicioGridNivel = [];
+    var tiposServicioConPeak = ['XPT', 'Dedicada', 'Spot'];
+    var estacionesMeliCompleta = [];
+    var estacionesMeliGridPeak = [];
+    // Km representativo de cada rango, para traducir el Rango de Km del
+    // grid de Nivel (XPT/Dedicada) al Km crudo que espera el servidor
+    // (bolsaKmMeli_ lo vuelve a bucketizar igual, asi que cualquier Km
+    // dentro del rango da el mismo resultado).
+    var KM_REPRESENTATIVO_POR_RANGO = {
+      '0-100': 100, '101-150': 150, '151-200': 200, '201-250': 250, '251 o mas': 300
+    };
 
     function poblarTipoServicioParaCliente_() {
       var cliente = document.getElementById('clienteExistente').value;
+      var tipoTarifaMeli = document.getElementById('tipoTarifaMeli').value;
       var opciones = todosTiposServicioExistente.filter(function (t) {
-        return cliente === 'Mercado Libre' || tiposServicioGridNivel.indexOf(t) === -1;
+        if (cliente !== 'Mercado Libre' && tiposServicioGridNivel.indexOf(t) !== -1) return false;
+        if (cliente === 'Mercado Libre' && tipoTarifaMeli === 'Peak' && tiposServicioConPeak.indexOf(t) === -1) return false;
+        return true;
       });
       poblarOpciones(document.getElementById('tipoServicioExistente'), opciones);
     }
@@ -497,7 +690,16 @@
       var cliente = document.getElementById('clienteExistente').value;
       var esMeli = cliente === 'Mercado Libre';
       var esAmazon = cliente === 'Amazon';
+      var esWalmart = cliente === 'Walmart';
       var tipoServicioSelect = document.getElementById('tipoServicioExistente');
+      var tipoTarifaMeli = document.getElementById('tipoTarifaMeli').value;
+
+      document.getElementById('campo-tipo-tarifa-meli').style.display = esMeli ? 'block' : 'none';
+      document.getElementById('tipoTarifaMeli').required = esMeli;
+      if (!esMeli) {
+        document.getElementById('tipoTarifaMeli').value = '';
+        tipoTarifaMeli = '';
+      }
 
       document.getElementById('campo-tipo-servicio-existente').style.display = esMeli ? 'block' : 'none';
       tipoServicioSelect.required = esMeli;
@@ -505,15 +707,29 @@
       var tipoServicio = esMeli ? tipoServicioSelect.value : '';
       // "Dedicada" es grid de Nivel solo para Mercado Libre (es la misma
       // tarifa que Last Mile/XPT, nombrada distinto); para cualquier
-      // otro cliente "Dedicada" si busca en Tarifas Vigentes.
-      var esGridNivel = esMeli && (tiposServicioGridNivel.indexOf(tipoServicio) !== -1 || tipoServicio === 'Dedicada');
+      // otro cliente "Dedicada" si busca en Tarifas Vigentes. "First
+      // Mile" y "Spot" (tambien solo Mercado Libre) tienen su propio
+      // rate card por Circuito/Estacion, aparte del grid de Nivel y de
+      // la busqueda generica. Ambos (grid de Nivel y Spot) comparten el
+      // mismo Tipo de Tarifa (Regular/Peak) de arriba, elegido a mano.
+      var esFirstMile = esMeli && tipoServicio === 'First Mile';
+      var esSpot = esMeli && tipoServicio === 'Spot';
+      var esMeganodos = esMeli && tipoServicio === 'Meganodos';
+      var esGridNivel = esMeli && !esFirstMile && !esSpot && !esMeganodos && (tiposServicioGridNivel.indexOf(tipoServicio) !== -1 || tipoServicio === 'Dedicada');
 
       // Para clientes que no son Mercado Libre ni Amazon se mantiene el
       // comportamiento simple de antes: solo Cliente, se ve directo todo
       // lo registrado (no hay tantas filas como para necesitar filtrar
       // por Estacion/Ruta).
-      var mostrarEstacionRuta = esMeli && !esGridNivel && !!tipoServicio;
+      var mostrarEstacionRuta = esMeli && !esGridNivel && !esFirstMile && !esSpot && !esMeganodos && !!tipoServicio;
       document.getElementById('campo-meli-existente').style.display = esGridNivel ? 'block' : 'none';
+      // XPT solo existe en 2 Estaciones (EQR2/EZL1, ver
+      // ESTACIONES_MELI_GRID_PEAK), tanto en Regular como en Peak.
+      // "Dedicada" siempre usa la lista completa de Estaciones MELI.
+      if (esGridNivel) {
+        poblarOpciones(document.getElementById('estacionMeliExistente'),
+          tipoServicio === 'XPT' ? estacionesMeliGridPeak : estacionesMeliCompleta);
+      }
       document.getElementById('campo-estacion-ruta-existente').style.display = mostrarEstacionRuta ? 'block' : 'none';
       document.getElementById('estacionRutaExistente').required = mostrarEstacionRuta;
 
@@ -523,12 +739,47 @@
         document.getElementById('estacionRutaExistente').innerHTML = '';
       }
 
+      document.getElementById('campo-first-mile-existente').style.display = esFirstMile ? 'block' : 'none';
+      document.getElementById('circuitoFirstMile').required = esFirstMile;
+      document.getElementById('tipoVehiculoFirstMile').required = esFirstMile;
+
+      document.getElementById('campo-spot-existente').style.display = esSpot ? 'block' : 'none';
+      document.getElementById('estacionMeliSpot').required = esSpot;
+      document.getElementById('tipoVehiculoSpot').required = esSpot;
+
+      document.getElementById('campo-meganodos-existente').style.display = esMeganodos ? 'block' : 'none';
+
       document.getElementById('campo-amazon-existente').style.display = esAmazon ? 'block' : 'none';
       document.getElementById('estacionAmazonExistente').required = esAmazon;
       document.getElementById('cicloAmazonExistente').required = esAmazon;
       document.getElementById('tipoVehiculoAmazonExistente').required = esAmazon;
       if (esAmazon) {
         cargarVehiculosAmazon_(document.getElementById('cicloAmazonExistente').value);
+      }
+
+      document.getElementById('campo-walmart-existente').style.display = esWalmart ? 'block' : 'none';
+      document.getElementById('tipoTarifaWalmart').required = esWalmart;
+      if (!esWalmart) {
+        document.getElementById('tipoTarifaWalmart').value = '';
+      }
+      actualizarVisibilidadWalmartTipoTarifa_();
+    }
+
+    /** Muestra Destino/Ruta/Vehiculo de Walmart solo hasta que se elige el Tipo de Tarifa, y los llena del catalogo que corresponda (Regular o Peak). */
+    function actualizarVisibilidadWalmartTipoTarifa_() {
+      var tipoTarifa = document.getElementById('tipoTarifaWalmart').value;
+      var mostrar = !!tipoTarifa;
+      document.getElementById('campo-walmart-destino-vehiculo').style.display = mostrar ? 'block' : 'none';
+      document.getElementById('destinoWalmart').required = mostrar;
+      document.getElementById('rutaWalmart').required = mostrar;
+      document.getElementById('tipoVehiculoWalmart').required = mostrar;
+
+      if (tipoTarifa === 'Peak') {
+        poblarOpciones(document.getElementById('destinoWalmart'), destinosWalmartPeak);
+        poblarOpciones(document.getElementById('tipoVehiculoWalmart'), vehiculosWalmartPeak);
+      } else if (tipoTarifa === 'Regular') {
+        poblarOpciones(document.getElementById('destinoWalmart'), destinosWalmartRegular);
+        poblarOpciones(document.getElementById('tipoVehiculoWalmart'), vehiculosWalmartRegular);
       }
     }
 
@@ -586,10 +837,20 @@
 
           var clientesExistentes = catalogos.clientes.filter(function (c) { return c !== 'Nuevo Cliente'; });
           poblarOpciones(document.getElementById('clienteExistente'), clientesExistentes);
+          estacionesMeliCompleta = catalogos.estacionesMeli;
+          estacionesMeliGridPeak = catalogos.estacionesMeliGridPeak;
           poblarOpciones(document.getElementById('estacionMeliExistente'), catalogos.estacionesMeli);
           poblarOpciones(document.getElementById('tipoUnidadExistente'), catalogos.unidades);
           poblarOpciones(document.getElementById('estacionAmazonExistente'), catalogos.estacionesAmazon);
           poblarOpciones(document.getElementById('cicloAmazonExistente'), catalogos.ciclosAmazon);
+          poblarOpcionesValorEtiqueta(document.getElementById('circuitoFirstMile'), catalogos.circuitosFirstMile);
+          poblarOpciones(document.getElementById('tipoVehiculoFirstMile'), catalogos.vehiculosFirstMile);
+          poblarOpciones(document.getElementById('estacionMeliSpot'), catalogos.estacionesMeliSpot);
+          poblarOpciones(document.getElementById('tipoVehiculoSpot'), catalogos.vehiculosMeliSpot);
+          destinosWalmartRegular = catalogos.destinosWalmartRegular;
+          destinosWalmartPeak = catalogos.destinosWalmartPeak;
+          vehiculosWalmartRegular = catalogos.vehiculosWalmartRegular;
+          vehiculosWalmartPeak = catalogos.vehiculosWalmartPeak;
 
           modalidadesConPuntoAB = catalogos.modalidadesConPuntoAB;
           tokenInegi = catalogos.tokenInegi;
@@ -613,10 +874,15 @@
       poblarTipoServicioParaCliente_();
       actualizarVisibilidadExistente();
     });
+    document.getElementById('tipoTarifaMeli').addEventListener('change', function () {
+      poblarTipoServicioParaCliente_();
+      actualizarVisibilidadExistente();
+    });
     document.getElementById('tipoServicioExistente').addEventListener('change', actualizarVisibilidadExistente);
     document.getElementById('cicloAmazonExistente').addEventListener('change', function () {
       cargarVehiculosAmazon_(document.getElementById('cicloAmazonExistente').value);
     });
+    document.getElementById('tipoTarifaWalmart').addEventListener('change', actualizarVisibilidadWalmartTipoTarifa_);
 
     function mostrarError(error) {
       document.getElementById('seccion-resultado').style.display = 'none';
@@ -625,18 +891,39 @@
       document.getElementById('texto-error').textContent = error.message || error;
     }
 
-    function mostrarReferenciasYMeli(referencias, tarifaMeli, cliente, tarifaAmazon) {
+    function mostrarReferenciasYMeli(referencias, tarifaMeli, cliente, tarifaAmazon, tarifaFirstMile, tarifaSpot, tarifaWalmart, tarifaMeganodos) {
       var tarjeta = document.getElementById('seccion-vigentes');
       var seccionRef = document.getElementById('seccion-referencias');
       var sinReferencia = document.getElementById('mensaje-sin-referencia');
       var bloqueMeli = document.getElementById('bloque-tarifa-meli');
+      var filaMeliAdicional = document.getElementById('fila-meli-adicional');
+      var filaMeliHelper = document.getElementById('fila-meli-helper');
       var bloqueAmazon = document.getElementById('bloque-tarifa-amazon');
       var filaHelper = document.getElementById('fila-amazon-helper');
+      var bloqueFirstMile = document.getElementById('bloque-tarifa-first-mile');
+      var bloqueSpot = document.getElementById('bloque-tarifa-spot');
+      var filaSpotHelper = document.getElementById('fila-spot-helper');
+      var bloqueWalmart = document.getElementById('bloque-tarifa-walmart');
+      var walmartExtras = document.getElementById('walmart-extras');
+      var bloqueMeganodos = document.getElementById('bloque-tarifa-meganodos');
 
       if (tarifaMeli) {
         bloqueMeli.style.display = 'flex';
         document.getElementById('meli-nivel').textContent = tarifaMeli.nivel;
+        document.getElementById('meli-temporada').textContent = tarifaMeli.temporada ? ' — Temporada ' + tarifaMeli.temporada : '';
         document.getElementById('meli-tarifa').textContent = money(tarifaMeli.tarifa);
+        if (tarifaMeli.tarifaConAdicional != null) {
+          filaMeliAdicional.style.display = 'flex';
+          document.getElementById('meli-tarifa-adicional').textContent = money(tarifaMeli.tarifaConAdicional);
+        } else {
+          filaMeliAdicional.style.display = 'none';
+        }
+        if (tarifaMeli.tarifaConHelper != null) {
+          filaMeliHelper.style.display = 'flex';
+          document.getElementById('meli-tarifa-helper').textContent = money(tarifaMeli.tarifaConHelper);
+        } else {
+          filaMeliHelper.style.display = 'none';
+        }
       } else {
         bloqueMeli.style.display = 'none';
       }
@@ -656,7 +943,110 @@
         bloqueAmazon.style.display = 'none';
       }
 
-      if (!cliente || cliente === 'Nuevo Cliente' || cliente === 'Amazon') {
+      if (tarifaFirstMile) {
+        bloqueFirstMile.style.display = 'flex';
+        var detalleFirstMile = tarifaFirstMile.idCircuito === 'LOCAL'
+          ? '(Local — ' + tarifaFirstMile.tipoVehiculo + ')'
+          : '(' + tarifaFirstMile.circuito + (tarifaFirstMile.km ? ' — ' + tarifaFirstMile.km + ' km' : '') + ' — ' + tarifaFirstMile.tipoVehiculo + ')';
+        document.getElementById('first-mile-detalle').textContent = detalleFirstMile;
+        document.getElementById('first-mile-tarifa').textContent = money(tarifaFirstMile.tarifa);
+      } else {
+        bloqueFirstMile.style.display = 'none';
+      }
+
+      if (tarifaSpot) {
+        bloqueSpot.style.display = 'flex';
+        var etiquetasRangoKm = {
+          '0-100': '0-100 km', '101-150': '101-150 km', '151-200': '151-200 km',
+          '201-250': '201-250 km', '251 o mas': '251 km o más'
+        };
+        document.getElementById('spot-detalle').textContent =
+          '(' + tarifaSpot.estacion + ' — ' + tarifaSpot.nivel + ' — ' + tarifaSpot.tipoVehiculo + ' — ' +
+          (etiquetasRangoKm[tarifaSpot.rangoKm] || tarifaSpot.rangoKm) + ' — Temporada ' + tarifaSpot.temporada + ')';
+        document.getElementById('spot-tarifa').textContent = money(tarifaSpot.tarifa);
+        if (tarifaSpot.tarifaConHelper != null) {
+          filaSpotHelper.style.display = 'flex';
+          document.getElementById('spot-tarifa-helper').textContent = money(tarifaSpot.tarifaConHelper);
+        } else {
+          filaSpotHelper.style.display = 'none';
+        }
+      } else {
+        bloqueSpot.style.display = 'none';
+      }
+
+      if (tarifaWalmart) {
+        bloqueWalmart.style.display = 'flex';
+        var avisoVigencia = (tarifaWalmart.temporada === 'Peak' && tarifaWalmart.fueraDeVigencia)
+          ? ' — fuera de vigencia del convenio (' + tarifaWalmart.vigenciaInicio + ' a ' + tarifaWalmart.vigenciaFin + ')' : '';
+        document.getElementById('walmart-detalle').textContent =
+          '(' + tarifaWalmart.destino + ' — ' + tarifaWalmart.ruta + ' — ' + tarifaWalmart.tipoVehiculo +
+          ' — Temporada ' + tarifaWalmart.temporada + avisoVigencia + ')';
+        document.getElementById('walmart-tarifa').textContent = money(tarifaWalmart.tarifa);
+
+        var filaCargaNocturna = document.getElementById('fila-walmart-carga-nocturna');
+        var filaGuanteBlanco = document.getElementById('fila-walmart-guante-blanco');
+        var filaSalidaAnticipada = document.getElementById('fila-walmart-salida-anticipada');
+
+        if (tarifaWalmart.temporada === 'Peak') {
+          var hayExtras = false;
+          if (tarifaWalmart.cargaNocturna > 0) {
+            filaCargaNocturna.style.display = 'flex';
+            document.getElementById('walmart-carga-nocturna').textContent = money(tarifaWalmart.cargaNocturna);
+            hayExtras = true;
+          } else {
+            filaCargaNocturna.style.display = 'none';
+          }
+          if (tarifaWalmart.guanteBlanco > 0) {
+            filaGuanteBlanco.style.display = 'flex';
+            document.getElementById('walmart-guante-blanco').textContent = money(tarifaWalmart.guanteBlanco);
+            hayExtras = true;
+          } else {
+            filaGuanteBlanco.style.display = 'none';
+          }
+          if (tarifaWalmart.costoSalidaAnticipada > 0) {
+            filaSalidaAnticipada.style.display = 'flex';
+            document.getElementById('walmart-salida-anticipada').textContent = money(tarifaWalmart.costoSalidaAnticipada);
+            hayExtras = true;
+          } else {
+            filaSalidaAnticipada.style.display = 'none';
+          }
+          walmartExtras.style.display = hayExtras ? 'flex' : 'none';
+        } else {
+          walmartExtras.style.display = 'none';
+          filaCargaNocturna.style.display = 'none';
+          filaGuanteBlanco.style.display = 'none';
+          filaSalidaAnticipada.style.display = 'none';
+        }
+      } else {
+        bloqueWalmart.style.display = 'none';
+      }
+
+      if (tarifaMeganodos) {
+        bloqueMeganodos.style.display = 'flex';
+        document.getElementById('meganodos-pago-base').textContent = money(tarifaMeganodos.pagoBase) + ' + IVA / paquete';
+        document.getElementById('meganodos-media-milla').textContent = money(tarifaMeganodos.mediaMilla) + ' / paquete';
+        document.getElementById('meganodos-bono-ds').textContent = money(tarifaMeganodos.bonoDS) + ' / paquete';
+        document.getElementById('meganodos-maximo').textContent = money(tarifaMeganodos.maximoPorPaquete) + ' / paquete';
+        var cuerpoBonos = document.getElementById('meganodos-bonos-mensuales-body');
+        cuerpoBonos.innerHTML = '';
+        tarifaMeganodos.bonosFijosMensuales.forEach(function (b) {
+          var fila = document.createElement('tr');
+          var rango = b.hasta ? (b.desde + ' a ' + b.hasta + ' paquetes') : (b.desde + ' o más paquetes');
+          fila.innerHTML = '<td>' + rango + '</td><td style="text-align:right;">' + money(b.bono) + '</td>';
+          cuerpoBonos.appendChild(fila);
+        });
+      } else {
+        bloqueMeganodos.style.display = 'none';
+      }
+
+      // Si ya se encontro una tarifa por el grid MELI, el rate card de
+      // Amazon, el de First Mile, el de Spot, el de Walmart Dedicado o el
+      // desglose de Meganodos, esa ES la referencia: no tiene caso decir
+      // "sin tarifas vigentes registradas" junto a una tarifa que si se
+      // encontro.
+      var yaTieneTarifaEspecial = !!(tarifaMeli || tarifaAmazon || tarifaFirstMile || tarifaSpot || tarifaWalmart || tarifaMeganodos);
+
+      if (!cliente || cliente === 'Nuevo Cliente' || cliente === 'Amazon' || yaTieneTarifaEspecial) {
         seccionRef.style.display = 'none';
         sinReferencia.style.display = 'none';
       } else if (!referencias || referencias.length === 0) {
@@ -679,7 +1069,7 @@
         });
       }
 
-      tarjeta.style.display = (tarifaMeli || tarifaAmazon || (cliente && cliente !== 'Nuevo Cliente' && cliente !== 'Amazon')) ? 'block' : 'none';
+      tarjeta.style.display = (tarifaMeli || tarifaAmazon || tarifaFirstMile || tarifaSpot || tarifaWalmart || tarifaMeganodos || (cliente && cliente !== 'Nuevo Cliente' && cliente !== 'Amazon')) ? 'block' : 'none';
     }
 
     function mostrarResultado(resultado) {
@@ -757,7 +1147,7 @@
 
       document.getElementById('seccion-error').style.display = 'none';
       document.getElementById('seccion-resultado').style.display = 'none';
-      mostrarReferenciasYMeli(resultado.referenciasVigentes, resultado.tarifaMeli, cliente, resultado.tarifaAmazon);
+      mostrarReferenciasYMeli(resultado.referenciasVigentes, resultado.tarifaMeli, cliente, resultado.tarifaAmazon, resultado.tarifaFirstMile, resultado.tarifaSpot, resultado.tarifaWalmart, resultado.tarifaMeganodos);
     }
 
     /**
@@ -840,7 +1230,13 @@
         tipoCobro: document.getElementById('tipoCobro').value,
         periodoCantidad: document.getElementById('periodoCantidad').value,
         cantidad: Number(document.getElementById('cantidad').value),
-        estacionMeli: document.getElementById('estacionMeli').value,
+        // Estación MELI solo aplica para Mercado Libre + XPT (ver
+        // actualizarVisibilidadCampos / esXptMeli); fuera de ese caso el
+        // <select> igual trae seleccionada la ultima opcion que quedo
+        // (aunque el campo este oculto), asi que se manda vacio a
+        // proposito para no guardar una Estacion MELI que no aplica.
+        estacionMeli: (document.getElementById('cliente').value === 'Mercado Libre' && document.getElementById('modalidad').value === 'XPT')
+          ? document.getElementById('estacionMeli').value : '',
         requiereAuxiliar: document.getElementById('requiereAuxiliar').value === 'si'
       };
 
@@ -873,13 +1269,23 @@
       var datos = {
         cliente: cliente,
         tipoServicio: document.getElementById('tipoServicioExistente').value,
+        tipoTarifaMeli: document.getElementById('tipoTarifaMeli').value,
         estacionMeli: document.getElementById('estacionMeliExistente').value,
         tipoUnidad: document.getElementById('tipoUnidadExistente').value,
-        km: Number(document.getElementById('kmExistente').value) || '',
+        km: KM_REPRESENTATIVO_POR_RANGO[document.getElementById('rangoKmExistente').value] || '',
         estacionRuta: document.getElementById('estacionRutaExistente').value.trim(),
         estacionAmazon: document.getElementById('estacionAmazonExistente').value,
         cicloAmazon: document.getElementById('cicloAmazonExistente').value,
-        tipoVehiculoAmazon: document.getElementById('tipoVehiculoAmazonExistente').value
+        tipoVehiculoAmazon: document.getElementById('tipoVehiculoAmazonExistente').value,
+        circuitoFirstMile: document.getElementById('circuitoFirstMile').value,
+        tipoVehiculoFirstMile: document.getElementById('tipoVehiculoFirstMile').value,
+        estacionMeliSpot: document.getElementById('estacionMeliSpot').value,
+        tipoVehiculoSpot: document.getElementById('tipoVehiculoSpot').value,
+        rangoKmSpot: document.getElementById('rangoKmSpot').value,
+        tipoTarifaWalmart: document.getElementById('tipoTarifaWalmart').value,
+        destinoWalmart: document.getElementById('destinoWalmart').value,
+        rutaWalmart: document.getElementById('rutaWalmart').value,
+        tipoVehiculoWalmart: document.getElementById('tipoVehiculoWalmart').value
       };
 
       document.getElementById('btn-buscar').disabled = true;
@@ -948,6 +1354,33 @@
         .obtenerHistorialPorCorreoWeb(correo);
     });
 
+    document.getElementById('form-solicitar-acceso').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var correo = document.getElementById('correoSolicitarAcceso').value.trim();
+      var nota = document.getElementById('notaSolicitarAcceso').value.trim();
+      var boton = document.getElementById('btn-solicitar-acceso');
+      boton.disabled = true;
+      boton.textContent = 'Enviando...';
+
+      google.script.run
+        .withSuccessHandler(function (resultado) {
+          boton.textContent = 'Solicitar acceso';
+          if (resultado && resultado.error) {
+            boton.disabled = false;
+            mostrarError(resultado.error);
+            return;
+          }
+          document.getElementById('form-solicitar-acceso').style.display = 'none';
+          document.getElementById('mensaje-acceso-solicitado').style.display = 'block';
+        })
+        .withFailureHandler(function (error) {
+          boton.disabled = false;
+          boton.textContent = 'Solicitar acceso';
+          mostrarError(error);
+        })
+        .solicitarAccesoWeb(correo, nota);
+    });
+
     function mostrarHistorial(historial) {
       document.getElementById('seccion-error').style.display = 'none';
       var tabla = document.getElementById('tabla-historial');
@@ -977,7 +1410,68 @@
       });
     }
 
+    /**
+     * Ajusta el dashboard segun el Rol del correo que tiene la sesion
+     * ahora mismo (ver Permisos.gs / obtenerRolWeb). Esto es solo para la
+     * interfaz — cada funcion sensible del servidor (calcularSolicitudWeb,
+     * guardarSolicitudWeb, buscarTarifaExistenteWeb) vuelve a checar el
+     * rol, asi que esto no es el unico lugar donde se protege el acceso.
+     */
+    function ocultarTodoElDashboard_() {
+      document.getElementById('card-que-necesitas').style.display = 'none';
+      document.getElementById('seccion-modo-nueva').style.display = 'none';
+      document.getElementById('seccion-modo-existente').style.display = 'none';
+      document.getElementById('seccion-modo-historial').style.display = 'none';
+      document.getElementById('seccion-resultado').style.display = 'none';
+      document.getElementById('seccion-vigentes').style.display = 'none';
+    }
+
+    function aplicarRolWeb_() {
+      google.script.run
+        .withSuccessHandler(function (info) {
+          var rol = info && info.rol;
+
+          if (rol === 'Completo') {
+            return; // sin restricciones
+          }
+
+          if (rol === 'Solo Tarifa Existente') {
+            var modoSelect = document.getElementById('modo');
+            var opcionNueva = modoSelect.querySelector('option[value="nueva"]');
+            if (opcionNueva) opcionNueva.remove();
+            var opcionHistorial = modoSelect.querySelector('option[value="historial"]');
+            if (opcionHistorial) opcionHistorial.remove();
+            modoSelect.value = 'existente';
+            actualizarVisibilidadModo();
+            document.getElementById('btn-guardar').style.display = 'none';
+            return;
+          }
+
+          if (rol === 'Tarifa Red') {
+            ocultarTodoElDashboard_();
+            document.getElementById('seccion-tarifa-red-pendiente').style.display = 'block';
+            return;
+          }
+
+          // 'Sin Acceso', 'Pendiente' o cualquier rol no reconocido: no
+          // puede ni generar ni ver tarifas existentes, se bloquea por
+          // completo. 'Pendiente' ya solicito acceso antes, asi que no
+          // le vuelve a mostrar el formulario para no duplicar avisos.
+          ocultarTodoElDashboard_();
+          document.getElementById('seccion-sin-acceso').style.display = 'block';
+          if (rol === 'Pendiente') {
+            document.getElementById('form-solicitar-acceso').style.display = 'none';
+            document.getElementById('mensaje-acceso-pendiente').style.display = 'block';
+          } else if (info && info.correo) {
+            document.getElementById('correoSolicitarAcceso').value = info.correo;
+          }
+        })
+        .withFailureHandler(function () {})
+        .obtenerRolWeb();
+    }
+
     cargarCatalogos();
+    aplicarRolWeb_();
   </script>
 </body>
 </html>

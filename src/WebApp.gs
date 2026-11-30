@@ -14,6 +14,19 @@ function doGet(e) {
 }
 
 /**
+ * Rol de acceso de quien esta usando el dashboard de Comercial ahora
+ * mismo (ver Permisos.gs), para que el dashboard muestre/oculte
+ * secciones segun corresponda. Esto es solo para la interfaz: el
+ * permiso de verdad se vuelve a checar en cada funcion que calcula o
+ * guarda una tarifa (calcularSolicitudWeb, guardarSolicitudWeb,
+ * buscarTarifaExistenteWeb), para que no baste con editar el HTML/JS
+ * del navegador para saltarse la restriccion.
+ */
+function obtenerRolWeb() {
+  return { rol: obtenerRolUsuarioActual_(), correo: obtenerCorreoUsuarioActual_() };
+}
+
+/**
  * Catalogos para el dashboard interno (costos): Tipo de Unidad y Puesto /
  * Categoria de Sueldo, cada uno de su propio catalogo.
  */
@@ -59,6 +72,14 @@ function obtenerCatalogosComercial() {
 
   var estacionesMeli = obtenerListaEstacionesMeli_();
   var ciclosAmazon = obtenerCiclosAmazon_();
+  var circuitosFirstMile = obtenerCircuitosMeliFirstMile_();
+  var vehiculosFirstMile = obtenerVehiculosMeliFirstMile_();
+  var estacionesMeliSpot = obtenerEstacionesMeliSpot_();
+  var vehiculosMeliSpot = obtenerVehiculosMeliSpot_();
+  var destinosWalmartRegular = obtenerDestinosWalmartRegular_();
+  var destinosWalmartPeak = obtenerDestinosWalmartPeak_();
+  var vehiculosWalmartRegular = obtenerVehiculosWalmartRegular_();
+  var vehiculosWalmartPeak = obtenerVehiculosWalmartPeak_();
 
   return {
     puntos: puntos,
@@ -75,6 +96,15 @@ function obtenerCatalogosComercial() {
     estacionesMeli: estacionesMeli,
     estacionesAmazon: estacionesAmazon,
     ciclosAmazon: ciclosAmazon,
+    circuitosFirstMile: circuitosFirstMile,
+    vehiculosFirstMile: vehiculosFirstMile,
+    estacionesMeliSpot: estacionesMeliSpot,
+    vehiculosMeliSpot: vehiculosMeliSpot,
+    estacionesMeliGridPeak: ESTACIONES_MELI_GRID_PEAK,
+    destinosWalmartRegular: destinosWalmartRegular,
+    destinosWalmartPeak: destinosWalmartPeak,
+    vehiculosWalmartRegular: vehiculosWalmartRegular,
+    vehiculosWalmartPeak: vehiculosWalmartPeak,
     codigoVehiculoPorUnidad: codigoVehiculoPorUnidad,
     tokenInegi: obtenerTokenInegi_()
   };
@@ -165,6 +195,9 @@ function siguienteFilaLibreCotizador_(sheet) {
  */
 function calcularSolicitudWeb(datos) {
   try {
+    if (obtenerRolUsuarioActual_() !== ROL_COMPLETO) {
+      throw new Error('No tienes permiso para calcular una Tarifa nueva.');
+    }
     if (datos.modalidad === 'XPT') {
       if (datos.cliente !== 'Mercado Libre') {
         throw new Error('XPT solo aplica para Mercado Libre.');
@@ -204,31 +237,77 @@ function calcularSolicitudWeb(datos) {
  * Nueva"; el resto filtra la hoja Tarifas Vigentes por esa modalidad y,
  * si se captura, por Estacion/Ruta, para regresar solo la tarifa
  * pedida. Amazon tiene su propio rate card (hoja "Amazon Tarifas") por
- * Estacion + Ciclo + Tipo de Vehiculo, resuelto aparte. Para cualquier
- * otro Cliente se mantiene el comportamiento simple de antes: se
- * muestra directo todo lo que tiene registrado, sin pedir Tipo de
- * Servicio (no tienen tantas filas como para necesitarlo). Es el modo
- * "Tarifa existente" del dashboard de Comercial.
+ * Estacion + Ciclo + Tipo de Vehiculo, resuelto aparte. "First Mile"
+ * (solo Mercado Libre) tiene el suyo propio por Circuito + Tipo de
+ * Vehiculo (hoja "MELI First Mile"), tambien resuelto aparte. "Spot"
+ * (tambien solo Mercado Libre) tiene su propio rate card por Estacion +
+ * Tipo de Vehiculo + Km (hojas "MELI Spot Estaciones"/"MELI Spot
+ * Tarifas"/"MELI Spot Helper"), resuelto aparte de igual forma. Walmart
+ * tiene su propio flujo Peak/Regular por Destino + Ruta + Tipo de
+ * Vehiculo, donde Vanessa elige a mano el Tipo de Tarifa (Regular o
+ * Peak) antes de ver Destino/Ruta/Vehiculo (hoja "Walmart Dedicado
+ * Peak" o Tarifas Vigentes, segun lo elegido, ver
+ * buscarTarifaWalmartDedicado_), resuelto aparte antes de llegar al
+ * fallback generico. "Meganodos" (tambien solo Mercado Libre, operacion
+ * aparte de las demas) es pago por paquete entregado, no Estacion/Ruta/
+ * Km: no pide ningun dato, solo regresa el desglose fijo del tarifario
+ * (ver obtenerTarifaMeliMeganodos_). Para cualquier otro
+ * Cliente se mantiene el comportamiento simple de antes: se muestra
+ * directo todo lo que tiene registrado, sin pedir Tipo de Servicio (no
+ * tienen tantas filas como para necesitarlo). Es el modo "Tarifa
+ * existente" del dashboard de Comercial. Requiere rol ROL_COMPLETO o
+ * ROL_SOLO_TARIFA_EXISTENTE (ver Permisos.gs).
  */
 function buscarTarifaExistenteWeb(datos) {
   try {
+    var rol = obtenerRolUsuarioActual_();
+    if (rol !== ROL_COMPLETO && rol !== ROL_SOLO_TARIFA_EXISTENTE) {
+      throw new Error('No tienes permiso para buscar tarifas existentes.');
+    }
+
     var referenciasVigentes = [];
     var tarifaMeli = null;
     var tarifaAmazon = null;
+    var tarifaFirstMile = null;
+    var tarifaSpot = null;
+    var tarifaWalmart = null;
+    var tarifaMeganodos = null;
 
     if (datos.cliente === 'Amazon') {
       if (datos.estacionAmazon && datos.cicloAmazon && datos.tipoVehiculoAmazon) {
         tarifaAmazon = buscarTarifaAmazon_(datos.estacionAmazon, datos.cicloAmazon, datos.tipoVehiculoAmazon);
       }
+    } else if (datos.cliente === 'Walmart') {
+      if (datos.tipoTarifaWalmart && datos.destinoWalmart && datos.rutaWalmart && datos.tipoVehiculoWalmart) {
+        tarifaWalmart = buscarTarifaWalmartDedicado_(datos.tipoTarifaWalmart, datos.destinoWalmart, datos.rutaWalmart, datos.tipoVehiculoWalmart);
+      }
     } else if (datos.cliente && datos.cliente !== 'Nuevo Cliente') {
-      if (datos.cliente === 'Mercado Libre' && datos.tipoServicio) {
+      if (datos.cliente === 'Mercado Libre' && datos.tipoServicio === 'First Mile') {
+        if (datos.circuitoFirstMile && datos.tipoVehiculoFirstMile) {
+          tarifaFirstMile = buscarTarifaMeliFirstMile_(datos.circuitoFirstMile, datos.tipoVehiculoFirstMile);
+        }
+      } else if (datos.cliente === 'Mercado Libre' && datos.tipoServicio === 'Meganodos') {
+        // Operacion aparte, pago por paquete: no tiene inputs que buscar,
+        // solo se regresa el desglose fijo (ver obtenerTarifaMeliMeganodos_).
+        tarifaMeganodos = obtenerTarifaMeliMeganodos_();
+      } else if (datos.cliente === 'Mercado Libre' && datos.tipoServicio === 'Spot') {
+        // "Spot" de Mercado Libre tiene su propio rate card por Estacion
+        // (Acuerdo 4704, "LM Spot") para Peak; en Regular cobra lo mismo
+        // que Dedicada (confirmado por Vanessa). Vanessa elige a mano cual
+        // de los dos aplica — ver buscarTarifaMeliSpotSegunTipo_.
+        if (datos.tipoTarifaMeli && datos.estacionMeliSpot && datos.tipoVehiculoSpot && datos.rangoKmSpot) {
+          tarifaSpot = buscarTarifaMeliSpotSegunTipo_(datos.tipoTarifaMeli, datos.estacionMeliSpot, datos.tipoVehiculoSpot, datos.rangoKmSpot);
+        }
+      } else if (datos.cliente === 'Mercado Libre' && datos.tipoServicio) {
         // "Dedicada" es grid de Nivel solo para Mercado Libre (es la
         // misma tarifa que Last Mile/XPT, nombrada distinto); para
         // cualquier otro cliente "Dedicada" si busca modalidad RD en
-        // Tarifas Vigentes (ver coincideTipoServicioExistente_).
+        // Tarifas Vigentes (ver coincideTipoServicioExistente_). Tambien
+        // tiene su Regular/Peak elegido a mano, igual que Spot (ver
+        // buscarTarifaMeliGridSegunTipo_).
         if (TIPOS_SERVICIO_GRID_NIVEL.indexOf(datos.tipoServicio) !== -1 || datos.tipoServicio === 'Dedicada') {
-          if (datos.estacionMeli && datos.tipoUnidad && datos.km) {
-            tarifaMeli = buscarTarifaMeliDedicada_(datos.estacionMeli, datos.tipoUnidad, datos.km);
+          if (datos.tipoTarifaMeli && datos.estacionMeli && datos.tipoUnidad && datos.km) {
+            tarifaMeli = buscarTarifaMeliGridSegunTipo_(datos.tipoTarifaMeli, datos.estacionMeli, datos.tipoUnidad, datos.km, datos.tipoServicio === 'XPT');
           }
         } else {
           referenciasVigentes = buscarTarifasVigentesFiltrado_(datos.cliente, datos.tipoServicio, datos.estacionRuta);
@@ -238,7 +317,11 @@ function buscarTarifaExistenteWeb(datos) {
       }
     }
 
-    return { referenciasVigentes: referenciasVigentes, tarifaMeli: tarifaMeli, tarifaAmazon: tarifaAmazon };
+    return {
+      referenciasVigentes: referenciasVigentes, tarifaMeli: tarifaMeli, tarifaAmazon: tarifaAmazon,
+      tarifaFirstMile: tarifaFirstMile, tarifaSpot: tarifaSpot, tarifaWalmart: tarifaWalmart,
+      tarifaMeganodos: tarifaMeganodos
+    };
   } catch (e) {
     return { error: e.message || String(e) };
   }
@@ -252,7 +335,11 @@ function buscarTarifaExistenteWeb(datos) {
  */
 function obtenerHistorialPorCorreoWeb(correo) {
   try {
-    var correoBuscado = String(correo || '').trim().toLowerCase();
+    if (obtenerRolUsuarioActual_() !== ROL_COMPLETO) {
+      throw new Error('No tienes permiso para consultar el historial.');
+    }
+
+    var correoBuscado = String(obtenerCorreoUsuarioActual_() || '').trim().toLowerCase();
     if (!correoBuscado) return [];
 
     var sheet = SpreadsheetApp.getActive().getSheetByName(HOJA_SOLICITUDES);
@@ -327,6 +414,10 @@ function guardarSolicitudWeb(datos, resultado) {
 }
 
 function guardarSolicitudWeb_(datos, resultado) {
+  if (obtenerRolUsuarioActual_() !== ROL_COMPLETO) {
+    throw new Error('No tienes permiso para guardar solicitudes.');
+  }
+
   var sheet = SpreadsheetApp.getActive().getSheetByName(HOJA_SOLICITUDES);
   if (!sheet) {
     throw new Error('No existe la hoja "Solicitudes". Ejecuta Cotizador BDB > Inicializar hojas.');
@@ -334,6 +425,10 @@ function guardarSolicitudWeb_(datos, resultado) {
   var correo = String(datos.correo || '').trim();
   if (!correo) {
     throw new Error('Captura tu correo para poder guardar la solicitud.');
+  }
+  var correoSesion = obtenerCorreoUsuarioActual_().trim();
+  if (!correoSesion || correo.toLowerCase() !== correoSesion.toLowerCase()) {
+    throw new Error('El correo de la solicitud debe coincidir con tu correo de acceso.');
   }
 
   var fila = sheet.getLastRow() + 1;
